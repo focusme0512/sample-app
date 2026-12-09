@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>発表者ランダム選出ルーレット</title>
+    <!-- Google Fonts: Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', 'sans-serif'],
+                    },
+                    animation: {
+                        'bounce-short': 'bounce-short 0.6s ease-out',
+                        'pulse-fast': 'pulse 0.8s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        'bounce-short': {
+                            '0%, 100%': { transform: 'scale(1)' },
+                            '40%': { transform: 'scale(1.18)' },
+                            '70%': { transform: 'scale(0.95)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムアニメーションとスタイル */
+        body {
+            background: linear-gradient(135deg, #f0f4ff 0%, #e5e9ff 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* スロット回転中のブラー効果 */
+        .slot-spinning {
+            animation: slotShake 0.1s infinite alternate;
+            color: #6366f1;
+            filter: blur(0.5px);
+        }
+
+        @keyframes slotShake {
+            0% { transform: translateY(-4px) scale(0.98); }
+            100% { transform: translateY(4px) scale(1.02); }
+        }
+
+        /* 当選時のポップアップアニメーション */
+        .winner-reveal {
+            animation: winnerPop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes winnerPop {
+            0% {
+                opacity: 0;
+                transform: scale(0.5) translateY(20px);
+            }
+            60% {
+                opacity: 1;
+                transform: scale(1.15) translateY(-5px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        /* 紙吹雪用のスタイル */
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            top: -10px;
+            z-index: 50;
+            pointer-events: none;
+            border-radius: 2px;
+        }
+
+        /* ガラスモーフィズムカード */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-6 text-slate-800 antialiased">
+
+    <!-- メインコンテナ -->
+    <main class="glass-card w-full max-w-lg rounded-3xl shadow-2xl p-6 sm:p-10 relative overflow-hidden">
+        
+        <!-- 装飾用の背景グラデーション円 -->
+        <div class="absolute -top-24 -right-24 w-48 h-48 bg-indigo-300 rounded-full mix-blend-multiply filter blur-2xl opacity-40 pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-pink-300 rounded-full mix-blend-multiply filter blur-2xl opacity-40 pointer-events-none"></div>
+
+        <!-- ヘッダー -->
+        <header class="text-center mb-8 relative z-10">
+            <span class="inline-block py-1 px-3 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold tracking-wider uppercase mb-2">
+                Presenter Roulette
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                発表者ランダム選出
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">
+                ボタンを押して次の発表者を決定します
+            </p>
+        </header>
+
+        <!-- ルーレット表示エリア -->
+        <section class="relative z-10 mb-8">
+            <div id="display-box" class="bg-slate-900 rounded-2xl p-6 sm:p-8 text-center shadow-inner border-4 border-indigo-500/30 relative overflow-hidden transition-colors duration-300">
+                <!-- 順番バッジ -->
+                <div id="order-badge" class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 mb-3 transition-all">
+                    準備完了
+                </div>
+
+                <!-- 名前表示テキスト -->
+                <div class="h-20 sm:h-24 flex items-center justify-center">
+                    <p id="presenter-name" class="text-4xl sm:text-5xl font-black text-white tracking-widest select-none">
+                        ？？？
+                    </p>
+                </div>
+
+                <!-- サブメッセージ -->
+                <p id="sub-message" class="text-xs sm:text-sm text-slate-400 mt-2 h-5">
+                    「選出」ボタンをクリックしてください
+                </p>
+            </div>
+        </section>
+
+        <!-- アクションボタンエリア -->
+        <section class="flex flex-col sm:flex-row gap-3 justify-center mb-8 relative z-10">
+            <button id="select-btn" class="w-full sm:w-2/3 py-4 px-6 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 active:scale-95 text-white font-bold text-lg rounded-2xl shadow-lg shadow-indigo-500/30 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span id="select-btn-text">選出する</span>
+            </button>
+
+            <button id="reset-btn" class="w-full sm:w-1/3 py-4 px-4 bg-white hover:bg-slate-50 active:scale-95 text-slate-600 font-bold text-sm rounded-2xl border border-slate-200 shadow-sm transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                <span>リセット</span>
+            </button>
+        </section>
+
+        <!-- 候補者一覧＆選出状況ステータス -->
+        <section class="relative z-10 bg-slate-50/80 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    発表候補者リスト（全5名）
+                </h2>
+                <span id="progress-text" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                    残り 5 名
+                </span>
+            </div>
+
+            <!-- 候補者リストコンテナ -->
+            <ul id="candidates-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <!-- JavaScriptで動的に生成されます -->
+            </ul>
+        </section>
+
+    </main>
+
+    <!-- アプリケーションロジック -->
+    <script>
+        /**
+         * 発表者ランダム選出アプリケーション
+         * 5名の候補者から重複なくランダムに順番を決定し、アニメーション付きで表示します。
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // 候補者データ（日本の一般的な姓5名）
+            const INITIAL_CANDIDATES = [
+                { id: 1, name: '佐藤 さん' },
+                { id: 2, name: '鈴木 さん' },
+                { id: 3, name: '高橋 さん' },
+                { id: 4, name: '田中 さん' },
+                { id: 5, name: '伊藤 さん' }
+            ];
+
+            // アプリケーションの状態管理
+            let remainingCandidates = [];
+            let selectedHistory = [];
+            let isSpinning = false;
+
+            // DOM要素の取得
+            const displayBox = document.getElementById('display-box');
+            const orderBadge = document.getElementById('order-badge');
+            const presenterNameEl = document.getElementById('presenter-name');
+            const subMessageEl = document.getElementById('sub-message');
+            const selectBtn = document.getElementById('select-btn');
+            const selectBtnText = document.getElementById('select-btn-text');
+            const resetBtn = document.getElementById('reset-btn');
+            const candidatesListEl = document.getElementById('candidates-list');
+            const progressTextEl = document.getElementById('progress-text');
+
+            /**
+             * アプリケーションの初期化・リセット処理
+             */
+            function initApp() {
+                if (isSpinning) return;
+
+                // 配列のディープコピーでリセット
+                remainingCandidates = [...INITIAL_CANDIDATES];
+                selectedHistory = [];
+
+                // 表示のリセット
+                displayBox.classList.remove('border-amber-400', 'bg-indigo-950');
+                displayBox.classList.add('border-indigo-500/30', 'bg-slate-900');
+                
+                orderBadge.textContent = '準備完了';
+                orderBadge.className = 'inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 mb-3';
+                
+                presenterNameEl.textContent = '？？？';
+                presenterNameEl.className = 'text-4xl sm:text-5xl font-black text-white tracking-widest select-none';
+                
+                subMessageEl.textContent = '「選出」ボタンをクリックしてください';
+                
+                selectBtn.disabled = false;
+                selectBtnText.textContent = '選出する';
+                resetBtn.disabled = false;
+
+                renderCandidatesList();
+            }
+
+            /**
+             * 候補者リストと進捗状況のUI更新
+             */
+            function renderCandidatesList() {
+                candidatesListEl.innerHTML = '';
+                progressTextEl.textContent = `残り ${remainingCandidates.length} 名`;
+
+                INITIAL_CANDIDATES.forEach(candidate => {
+                    // すでに選出済みか確認
+                    const selectedIndex = selectedHistory.findIndex(item => item.id === candidate.id);
+                    const isSelected = selectedIndex !== -1;
+
+                    const li = document.createElement('li');
+                    
+                    if (isSelected) {
+                        // 選出済みのスタイル（順番バッジ付き）
+                        const orderNum = selectedIndex + 1;
+                        li.className = 'flex items-center justify-between p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 transition-all duration-300';
+                        li.innerHTML = `
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-black flex items-center justify-center shadow-sm">
+                                    ${orderNum}
+                                </span>
+                                <span class="font-bold text-sm">${candidate.name}</span>
+                            </div>
+                            <span class="text-xs font-bold text-indigo-600 bg-white px-2 py-0.5 rounded-md shadow-xs">
+                                決定済
+                            </span>
+                        `;
+                    } else {
+                        // 未選出のスタイル
+                        li.className = 'flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 transition-all duration-300';
+                        li.innerHTML = `
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center">
+                                    -
+                                </span>
+                                <span class="font-medium text-sm">${candidate.name}</span>
+                            </div>
+                            <span class="text-xs text-slate-400">待機中</span>
+                        `;
+                    }
+
+                    candidatesListEl.appendChild(li);
+                });
+            }
+
+            /**
+             * 紙吹雪エフェクトを生成して画面に降らせるアニメーション
+             */
+            function triggerConfetti() {
+                const colors = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6'];
+                const confettiCount = 45;
+
+                for (let i = 0; i < confettiCount; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.classList.add('confetti');
+                    
+                    // ランダムな色・位置・サイズ
+                    const color = colors[Math.floor(Math.random() * colors.length)];
+                    const left = Math.random() * 100;
+                    const size = Math.random() * 8 + 6;
+                    const duration = Math.random() * 1.5 + 1.5;
+                    const delay = Math.random() * 0.2;
+
+                    confetti.style.backgroundColor = color;
+                    confetti.style.left = `${left}vw`;
+                    confetti.style.width = `${size}px`;
+                    confetti.style.height = `${size * 0.6}px`;
+                    
+                    document.body.appendChild(confetti);
+
+                    // Web Animations APIで滑らかに落下・回転させる
+                    const animation = confetti.animate([
+                        { transform: `translate3d(0, 0, 0) rotate(0deg)`, opacity: 1 },
+                        { transform: `translate3d(${(Math.random() - 0.5) * 150}px, 100vh, 0) rotate(${Math.random() * 720}deg)`, opacity: 0 }
+                    ], {
+                        duration: duration * 1000,
+                        delay: delay * 1000,
+                        easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+                    });
+
+                    animation.onfinish = () => confetti.remove();
+                }
+            }
+
+            /**
+             * 「選出」ボタンクリック時のルーレット演出と決定ロジック
+             */
+            function selectNextPresenter() {
+                if (isSpinning || remainingCandidates.length === 0) return;
+
+                isSpinning = true;
+                selectBtn.disabled = true;
+                resetBtn.disabled = true;
+
+                // 現在の発表順（1番目〜5番目）
+                const currentOrder = selectedHistory.length + 1;
+
+                // UIを選出中モードに変更
+                displayBox.classList.remove('border-amber-400', 'bg-indigo-950');
+                displayBox.classList.add('border-indigo-500/50', 'bg-slate-900');
+                
+                orderBadge.textContent = `第 ${currentOrder} 発表者 抽選中...`;
+                orderBadge.className = 'inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 mb-3 animate-pulse';
+                
+                presenterNameEl.classList.remove('winner-reveal', 'text-amber-300');
+                presenterNameEl.classList.add('slot-spinning');
+                subMessageEl.textContent = 'ドラムロール中...';
+
+                // 残り1名の場合は演出時間を少し短くしてテンポ良くする
+                const totalDuration = remainingCandidates.length === 1 ? 800 : 1500;
+                const intervalSpeed = 65;
+                let elapsed = 0;
+
+                // 名前を高速で切り替えるインターバル
+                const spinInterval = setInterval(() => {
+                    // 演出用のダミー表示（全候補者からランダム表示してワクワク感を演出）
+                    const randomIndex = Math.floor(Math.random() * INITIAL_CANDIDATES.length);
+                    presenterNameEl.textContent = INITIAL_CANDIDATES[randomIndex].name;
+                    elapsed += intervalSpeed;
+
+                    // 指定時間経過で決定
+                    if (elapsed >= totalDuration) {
+                        clearInterval(spinInterval);
+                        finalizeSelection(currentOrder);
+                    }
+                }, intervalSpeed);
+            }
+
+            /**
+             * 抽選結果を確定し、当選アニメーションを実行する
+             * @param {number} orderNumber - 何番目の発表者か
+             */
+            function finalizeSelection(orderNumber) {
+                // 残りの候補者からランダムに1名選出
+                const winnerIndex = Math.floor(Math.random() * remainingCandidates.length);
+                const winner = remainingCandidates[winnerIndex];
+
+                // 残りリストから削除し、履歴に追加
+                remainingCandidates.splice(winnerIndex, 1);
+                selectedHistory.push(winner);
+
+                // スロット回転クラスを削除し、当選アニメーションを適用
+                presenterNameEl.classList.remove('slot-spinning');
+                // リフローを強制してアニメーションを確実に再発火
+                void presenterNameEl.offsetWidth;
+                
+                presenterNameEl.textContent = winner.name;
+                presenterNameEl.classList.add('winner-reveal', 'text-amber-300');
+
+                // ディスプレイ枠を華やかに変更
+                displayBox.classList.remove('border-indigo-500/50', 'bg-slate-900');
+                displayBox.classList.add('border-amber-400', 'bg-indigo-950');
+
+                orderBadge.textContent = `🎉 第 ${orderNumber} 発表者 決定！`;
+                orderBadge.className = 'inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-slate-900 mb-3 shadow-sm';
+
+                // リスト更新と紙吹雪エフェクト
+                renderCandidatesList();
+                triggerConfetti();
+
+                // 状態解除と次のアクション案内
+                isSpinning = false;
+                resetBtn.disabled = false;
+
+                if (remainingCandidates.length > 0) {
+                    selectBtn.disabled = false;
+                    selectBtnText.textContent = '次の発表者を選出';
+                    subMessageEl.textContent = `おめでとうございます！次は第 ${orderNumber + 1} 発表者です`;
+                } else {
+                    selectBtn.disabled = true;
+                    selectBtnText.textContent = '全員選出完了';
+                    subMessageEl.textContent = 'すべての発表順が決定しました！';
+                }
+            }
+
+            // イベントリスナーの登録
+            selectBtn.addEventListener('click', selectNextPresenter);
+            resetBtn.addEventListener('click', initApp);
+
+            // 初回起動
+            initApp();
+        });
+    </script>
+</body>
+</html>
